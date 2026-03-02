@@ -1,4 +1,4 @@
-git ls-files | findstr hd-onedata"""
+"""
 Timezone → Country mapping
 ──────────────────────────
 Converts IANA timezone strings (from Microsoft Teams) to ISO 3166-1
