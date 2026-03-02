@@ -1,0 +1,90 @@
+# =============================================================================
+# HD SKYE Agent - Git Ignore
+# =============================================================================
+
+# Environment files (secrets)
+.env
+.env.*
+!.env.example
+
+# Environment config folder (contains secrets)
+env/*.yaml
+!env/.gitkeep
+hd-onedata-uat.json
+*.json
+
+# Auth files - never commit
+auth.json
+service-accounts/
+*.pem
+*.key
+
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+*.egg-info/
+.eggs/
+*.egg
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Virtual environments
+venv/
+.venv/
+ENV/
+env/
+
+# IDE/Editor
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# OS files
+.DS_Store
+Thumbs.db
+ehthumbs.db
+
+# Node modules
+node_modules/
+frontend/node_modules/
+
+# Build outputs
+dist/
+build/
+frontend/dist/
+
+# Logs
+*.log
+logs/
+
+# Coverage reports
+coverage/
+.coverage
+htmlcov/
+.nyc_output/
+
+# Temporary files
+tmp/
+temp/
+*.tmp
+
+# Local development
+*.local
+.local/
+
+# Bun
+bun.lockb
+*.jsongit
+
+
+
+# Package manager locks (keep one, ignore others if using multiple)
+# package-lock.json
+# yarn.lock
+# pnpm-lock.yaml
