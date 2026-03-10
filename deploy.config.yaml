@@ -1,0 +1,11 @@
+# Deployment Configuration for p-card-policy-analyzer-2.0
+project_id: hd-onedata-uat
+region: us-central1
+service_name: p-card-policy-analyzer-2
+image_name: gcr.io/hd-onedata-uat/p-card-policy-analyzer-2
+port: 8080
+env_vars:
+  PROJECT_ID: hd-onedata-uat
+  REGION: us-central1
+  LLM_MODEL: gemini-2.0-flash
+  LOG_LEVEL: INFO

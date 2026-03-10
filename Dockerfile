@@ -1,27 +1,22 @@
-FROM python:3.11-slim
+# ─── Build Stage ─────────────────────────────────────────────
+FROM node:20-alpine AS frontend-build
+WORKDIR /app/frontend
+COPY frontend/package.json ./
+RUN npm install
+COPY frontend/ ./
+RUN npm run build
 
+# ─── Runtime Stage ───────────────────────────────────────────
+FROM python:3.11-slim
 WORKDIR /app
 
-# Install system dependencies
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    build-essential \
-    && rm -rf /var/lib/apt/lists/*
-
-# Install Python dependencies
-COPY requirements.txt .
+COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Copy backend source
-COPY backend/ ./backend/
-COPY .env.example .env.example
+COPY . ./agentic_code/
+COPY --from=frontend-build /app/frontend/dist ./agentic_code/frontend/dist
 
-# Copy pre-built frontend (run: cd frontend && npm run build first)
-# COPY frontend/dist ./dist/
+ENV PYTHONPATH=/app
+EXPOSE 8080
 
-EXPOSE 8000
-
-# Run via FastAPI (recommended for Cloud Run)
-CMD ["uvicorn", "backend.api.main:app", "--host", "0.0.0.0", "--port", "8000"]
-
-# ── Alternative: run via ADK ──────────────────────────────────────────────────
-# CMD ["adk", "api_server", "--port", "8000"]
+CMD ["uvicorn", "agentic_code.main:app", "--host", "0.0.0.0", "--port", "8080"]

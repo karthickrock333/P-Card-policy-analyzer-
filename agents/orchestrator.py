@@ -1,0 +1,304 @@
+from __future__ import annotations
+"""
+orchestrator.py
+================
+Simplified P-Card only Orchestrator with refined Multilingual Support.
+Fixes for markdown preservation, translated suggestions, and source visibility.
+"""
+import os
+import time
+import logging
+import vertexai
+from vertexai.generative_models import GenerativeModel
+
+from agentic_code.config import PROJECT_ID, REGION, LLM_MODEL
+from agentic_code.agents.caching_agent import (
+    get_conversation_history, save_conversation_turn,
+)
+from agentic_code.agents.retrieval_agent import search_vectors
+from agentic_code.agents.translation_agent import translate_response
+from agentic_code.agents.query_understanding_agent import (
+    detect_and_translate, is_translation_request, identify_explicit_language, translate_text
+)
+from agentic_code.agents.post_validation_agent import validate_and_attribute
+from agentic_code.agents.observability_agent import log_agent_step
+
+logger = logging.getLogger("HD_SKYE_AGENT")
+
+# NOTE: PCARD_PNG_ONLY_ITEMS list removed.
+# New rule: ALWAYS default to PNG-only. Secondary PDFs are added ONLY when
+# the PNG chunk text itself contains a (*) or (**) marker.
+
+
+def _build_prompt(query: str, context_text: str, history_text: str = "") -> str:
+    """Build the LLM prompt for P-Card questions with strict enforcement of user rules."""
+    history_section = f"\n## CONVERSATION HISTORY:\n{history_text}\n" if history_text.strip() else ""
+    return f"""You are HD SKYE, an expert assistant specializing in the Corporate P-Card (Procurement Card) policy.
+
+## LANGUAGE RULE:
+- ALWAYS respond in the same language the user uses to ask the question. 
+- If the user asks in Tamil, French, Spanish, etc., answer in that language.
+
+## RESPONSE STRUCTURE:
+1. **Direct Answer**: START your response with a one-sentence, "Yes", "No", or "Conditional" answer. Bottom-line only.
+2. **Short Summary**: Provide 2-3 sentences explaining the policy detail.
+3. **Original Policy Data**: At the end, list the EXACT relevant snippets labeld "### Original Policy Data".
+
+## SOURCE RULES:
+- Your ONLY allowed primary reference is `PCard_Allowable_NonAllowable.png`.
+- DO NOT use your internal knowledge. 
+- DO NOT reference any PDF (like `Global Corporate Card Program Policy 1.pdf`) UNLESS its content is provided below in "CONTEXT DOCUMENTS".
+- If the item is not in the provided "CONTEXT DOCUMENTS", respond ONLY with: “I could not find a clear match in the P-Card summary tables. Please contact CorporateCard@hitachidigital.com for review.”
+{history_section}
+## CONTEXT DOCUMENTS (POLICY CORPUS):
+{context_text}
+
+## USER QUESTION:
+{query}
+
+## YOUR ANSWER:
+"""
+
+
+def _generate_followup_suggestions(query: str, answer: str, context: str) -> list:
+    """Generate 3 follow-up question suggestions."""
+    try:
+        model = GenerativeModel(LLM_MODEL)
+        prompt = f"""Suggest 3 concise follow-up questions a user might ask after this P-Card Q&A.
+Output a raw JSON array of 3 strings only. No markdown, no explanation.
+Question: {query}
+Answer: {answer}
+Context excerpt: {context[:2000]}"""
+        import json, re
+        text = model.generate_content(prompt).text.strip()
+        text = re.sub(r"```(?:json)?", "", text).replace("```", "").strip()
+        questions = json.loads(text)
+        if isinstance(questions, list):
+            return [str(q) for q in questions[:3]]
+        return []
+    except Exception as e:
+        logger.error(f"[orchestrator] Suggestion generation error: {e}")
+        return []
+
+
+def _filter_context_strictly(query: str, results: list) -> list:
+    """
+    New strict source rule:
+
+    1. Separate PNG gold-source chunks from all other chunks.
+    2. If NO PNG chunks are found → return [] (triggers fallback email message).
+    3. Inspect the text of PNG chunks for (*) / (**) markers:
+       - (*) present  → also include Global Employee Gift and Celebration Policy PDF.
+       - (**) present → also include Third Party Gifts Travel and Entertainment Policy PDF.
+    4. In all other cases → return PNG chunks ONLY.
+
+    This ensures no other document (e.g. Global Corporate Card Program Policy)
+    is ever included unless explicitly required by a footnote in the PNG.
+    """
+    gold_source_names = ["PCard_Allowable_NonAllowable.png", "pcard_gold_source.md"]
+
+    # Separate PNG chunks from everything else
+    png_chunks   = [r for r in results if any(n in r.get("source", "") for n in gold_source_names)]
+    other_chunks = [r for r in results if not any(n in r.get("source", "") for n in gold_source_names)]
+
+    # ── Rule 2: No PNG content found → signal no-match (empty list) ──────────
+    if not png_chunks:
+        logger.info(f"[orchestrator] Strict Rule: No PNG chunks found for query. Triggering fallback.")
+        return []  # Caller will handle the fallback email message
+
+    # ── Rule 3: Inspect PNG text for footnote markers ─────────────────────────
+    import re
+    combined_png_text = " ".join(r.get("text", "") for r in png_chunks)
+    # Use regex: (**) must be checked before (*) to avoid substring false-positive.
+    # (*) should ONLY match a lone single star — NOT inside (**).
+    needs_3p_policy   = bool(re.search(r'\(\*\*\)', combined_png_text))          # double star
+    needs_gift_policy = bool(re.search(r'\(\*\)(?!\*)', combined_png_text))      # single star only
+
+    GIFT_PDF  = "Global Employee Gift and Celebration Policy v.2.1.pdf"
+    THIRD_PDF = "Third Party Gifts Travel and Entertainment Policy.pdf"
+
+    extra_chunks = []
+    if needs_gift_policy:
+        extra_chunks += [r for r in other_chunks if GIFT_PDF  in r.get("source", "")]
+        logger.info(f"[orchestrator] Strict Rule: (*) found → including '{GIFT_PDF}'")
+    if needs_3p_policy:
+        extra_chunks += [r for r in other_chunks if THIRD_PDF in r.get("source", "")]
+        logger.info(f"[orchestrator] Strict Rule: (**) found → including '{THIRD_PDF}'")
+
+    filtered = png_chunks + extra_chunks
+    logger.info(
+        f"[orchestrator] Strict Rule: PNG={len(png_chunks)}, "
+        f"(*){needs_gift_policy}, (**){needs_3p_policy}, extra={len(extra_chunks)}"
+    )
+    return filtered
+
+
+def process_query(
+    question: str,
+    session_id: str = "default",
+    teams_metadata: dict = None,
+    data_scope: str = "regional",
+) -> dict:
+    """The main P-Card agent entry point with full multilingual pipeline."""
+    vertexai.init(project=PROJECT_ID, location=REGION)
+    pipeline_start = time.time()
+    log_agent_step("orchestrator", "START", f"Q: {question[:50]}... | Session: {session_id}")
+
+    # ── STEP 1: Multilingual Detection & Translation ──────────────────
+    logger.info("HD SKYE Orchestrator: v2.1 STRICT-ONLY mode active")
+    tr_info = detect_and_translate(question)
+    question_en = tr_info["translated_text"]
+    user_lang = tr_info["original_language_code"]
+    log_agent_step("translation_agent", f"Detected language: {user_lang}")
+
+    # ── STEP 2: Context Retrieval (Policy Corpus) ─────────────────────
+    log_agent_step("caching_agent", "Retrieving conversation history")
+    hist_data = get_conversation_history(session_id)
+    history_text_en = hist_data.get("history_text_en", "")
+
+    # Check for explicit language override (e.g., "explain in Tamil")
+    explicit_lang = identify_explicit_language(question)
+    final_target_lang = explicit_lang if explicit_lang else user_lang
+
+    # ── STEP 3: Handle Translation-Only / Explanation Requests ────────
+    _is_trans = is_translation_request(question)
+    if _is_trans and history_text_en:
+        log_agent_step("orchestrator", "Detected translation/explanation request for history")
+        parts = history_text_en.split("Assistant:")
+        last_answer = parts[-1].split("User:")[0].strip() if len(parts) > 1 else ""
+        if last_answer:
+            final_translated = translate_response(last_answer, final_target_lang)
+            return {
+                "answer": final_translated,
+                "sources": [],
+                "source_links": {},
+                "suggested_questions": [],
+                "show_feedback_prompt": False
+            }
+
+    # Search the vector index (always in English for accuracy)
+    log_agent_step("retrieval_agent", f"Searching: {question_en[:80]}...")
+    raw_results = search_vectors(question_en, top_k=50)
+
+    if not raw_results:
+        no_info_msg = (
+            "I could not find a clear match in the P-Card summary tables. "
+            "Please contact CorporateCard@hitachidigital.com for review."
+        )
+        final_answer = no_info_msg
+        if final_target_lang != "en":
+            final_answer = translate_text(no_info_msg, final_target_lang) or no_info_msg
+            
+        return {
+            "answer": final_answer,
+            "sources": [], "source_links": {}, "suggested_questions": [], "show_feedback_prompt": False
+        }
+
+    # ── STEP 4: Reranking & Context Construction ───────────────────────
+    # Sort by distance ASCENDING (lower = better)
+    raw_results.sort(key=lambda x: x.get("distance", 1.0))
+    
+    # BOOST: Explicitly prioritize the P-Card Allowable/Non-Allowable PNG and Gold Source
+    # Move PNG/Gold Source chunks to the front and ensure they are within the context window
+    gold_source_names = ["PCard_Allowable_NonAllowable.png", "pcard_gold_source.md"]
+    png_results = [r for r in raw_results if any(name in r.get("source", "") for name in gold_source_names)]
+    other_results = [r for r in raw_results if not any(name in r.get("source", "") for name in gold_source_names)]
+    
+    # Take top 30 to ensure sufficient context for both PNG and support PDFs
+    top_results = png_results + other_results[:30]
+    # Deduplicate just in case
+    seen_ids = set()
+    deduped_results = []
+    for r in top_results:
+        if r["id"] not in seen_ids:
+            deduped_results.append(r)
+            seen_ids.add(r["id"])
+    top_results = deduped_results[:35]
+
+    # ── STEP 4.1: Strict Context Filtering ───────────────────────────
+    top_results = _filter_context_strictly(question_en, top_results)
+
+    # If filtering returned empty list, the item was not found in the PNG.
+    # Return the standard fallback message immediately — no LLM call needed.
+    if not top_results:
+        no_match_msg = (
+            "I could not find a clear match in the P-Card summary tables. "
+            "Please contact CorporateCard@hitachidigital.com for review."
+        )
+        final_msg = no_match_msg
+        if final_target_lang != "en":
+            final_msg = translate_text(no_match_msg, final_target_lang) or no_match_msg
+        log_agent_step("orchestrator", "No PNG match — returning fallback message")
+        return {
+            "answer": final_msg,
+            "sources": [], "source_links": {}, "suggested_questions": [], "show_feedback_prompt": False
+        }
+
+    context_text = "\n\n".join([f"SOURCE: {r['source']}\nCONTENT: {r['text']}" for r in top_results])
+    
+    # DEBUG: Log unique sources being sent to the LLM
+    final_context_sources = sorted(list(set(os.path.basename(r['source']) for r in top_results)))
+    logger.info(f"[orchestrator] Final context window sources: {final_context_sources}")
+    log_agent_step("reranking_agent", f"Sent to LLM: {final_context_sources}")
+
+    # ── STEP 5: Generate Answer in English ────────────────────────────
+    log_agent_step("generation_agent", "Generating answer in English")
+    prompt = _build_prompt(question_en, context_text, history_text_en)
+    model = GenerativeModel(LLM_MODEL)
+    answer_en = model.generate_content(prompt).text.strip()
+
+    # ── STEP 6: Post-validation & Suggestions ─────────────────────────
+    log_agent_step("post_validation_agent", "Validating and attributing sources")
+    validation = validate_and_attribute(answer_en, top_results)
+    final_sources = validation["final_sources"]
+    is_no_info = validation["is_no_info"]
+    if is_no_info:
+        final_sources = []
+    
+    show_feedback = bool(final_sources and not is_no_info)
+    suggested_questions_en = []
+    if show_feedback:
+        suggested_questions_en = _generate_followup_suggestions(question_en, answer_en, context_text)
+
+    # ── STEP 7: Translate Back to User Language ───────────────────────
+    final_answer = answer_en
+    final_suggested = suggested_questions_en
+    
+    if final_target_lang != "en":
+        log_agent_step("translation_agent", f"Translating final response back to {final_target_lang}...")
+        try:
+            # 1. Translate the main answer (Preserving Markdown)
+            final_answer = translate_response(answer_en, final_target_lang)
+            
+            # 2. Translate the suggested questions
+            if suggested_questions_en:
+                final_suggested = [translate_text(q, final_target_lang) for q in suggested_questions_en]
+                
+        except Exception as e:
+            logger.error(f"[orchestrator] Translation failed: {e}")
+
+    # ── STEP 8: Save to Cache & Return ─────────────────────────────────
+    log_agent_step("caching_agent", "Saving conversation turn")
+    source_links = {s: f"/documents/{os.path.basename(s)}" for s in final_sources}
+    save_conversation_turn(
+        session_id=session_id,
+        user_query=question_en,
+        user_original=question,
+        answer=final_answer,
+        answer_en=answer_en,
+        sources=final_sources,
+        source_links=source_links,
+        suggested_questions=final_suggested,
+        show_feedback_prompt=show_feedback,
+    )
+
+    total_time = time.time() - pipeline_start
+    log_agent_step("orchestrator", "COMPLETE", f"Total: {total_time:.2f}s | Sources: {len(final_sources)}")
+
+    return {
+        "answer": final_answer,
+        "sources": final_sources,
+        "source_links": source_links,
+        "suggested_questions": final_suggested,
+        "show_feedback_prompt": show_feedback,
+    }

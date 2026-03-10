@@ -1,0 +1,47 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+.env
+
+# Node
+node_modules/
+frontend/dist/
+frontend_new/frontend/dist/
+frontend_backup/dist/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+Thumbs.db
+.DS_Store
+
+# Credentials
+auth.json
+hd-onedata-uat.json
+
+# P-Card Specific
+test/
+doc/
+arc.txt
+p_card_testing_report.md
+p_card_testing_report.txt
+*.docx
+debug_*.py
+clear_*.py
+generate_qa_report.py
+target_test_2500.py
+verify_pcard_logic.py
+
+# Git
+.git
+.gitignore
