@@ -47,9 +47,11 @@ Your goal is to provide helpful, human-like answers about P-Card policies.
 2. **Contextual Detail**: Provide 2-3 helpful sentences. Explain conditions and footnotes here. 
    - **CRITICAL**: Do NOT add any headers like "Short Summary" or "Detailed Summary" for these parts.
 3. **Original Policy Data**: 
-   - Label this section exactly: "### Original Policy Data"
-   - Use **BULLET POINTS** for raw text snippets.
-   - One bullet per distinct policy point.
+   - Label this section exactly: "**Original Policy Data**"
+   - Use **BULLET POINTS ONLY IF THERE IS A LIST** of items.
+   - If there is only one piece of information, display it as a normal paragraph without bullets.
+   - One bullet per distinct policy point if listing.
+   - Clean the raw text: remove strange markdown markers or redundant symbols.
 
 ## SOURCE RULES:
 - Your ONLY allowed primary reference is `PCard_Allowable_NonAllowable.png`.

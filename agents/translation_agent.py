@@ -12,11 +12,37 @@ logger = logging.getLogger("HD_SKYE_AGENT")
 
 
 def translate_response(answer_en: str, target_language_code: str) -> str:
-    """Translate the English answer to the target language. Returns as-is if 'en'."""
+    """Translate the English answer to the target language using Gemini to preserve Markdown."""
     if target_language_code == "en":
         return answer_en
-    logger.info(f"Translating response to {target_language_code}")
-    return translate_text(answer_en, target_language_code)
+    
+    logger.info(f"Translating response to {target_language_code} using LLM")
+    try:
+        from vertexai.generative_models import GenerativeModel
+        from agentic_code.config import LLM_MODEL
+        import re
+
+        model = GenerativeModel(LLM_MODEL)
+        prompt = f"""Translate the following corporate policy response from English into the language with ISO code '{target_language_code}'.
+
+CRITICAL RULES:
+1. **PRESERVE ALL MARKDOWN**: Keep all bold tags (**), bullet points (* or -), and headers (#) exactly as they are.
+2. **LINE BREAKS**: Maintain identical line-break structure. Do NOT combine paragraphs.
+3. **NO PREAMBLE**: Return ONLY the translated text. Do not say "Here is the translation".
+4. **STYLE**: Maintain the professional and helpful tone.
+
+TEXT TO TRANSLATE:
+{answer_en}
+"""
+        response = model.generate_content(prompt)
+        translated = response.text.strip()
+        # Clean potential markdown code blocks returned by LLM
+        translated = re.sub(r"```(?:\w+)?", "", translated).replace("```", "").strip()
+        return translated
+    except Exception as e:
+        logger.error(f"[translation_agent] LLM translation failed: {e}")
+        # Fallback to standard translate if LLM fails
+        return translate_text(answer_en, target_language_code)
 
 
 def handle_translation_request(
@@ -58,7 +84,8 @@ def handle_translation_request(
     if not target_lang or not last_answer:
         return None
 
-    translated = translate_text(last_answer, target_lang)
+    # Use LLM-based translation to preserve markdown
+    translated = translate_response(last_answer, target_lang)
     translated_suggestions = [translate_text(s, target_lang) for s in (last_suggestions or [])]
 
     return {

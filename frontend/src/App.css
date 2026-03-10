@@ -232,6 +232,19 @@
   font-weight: 600;
 }
 
+/* Normalize header sizes in bubbles to match normal text */
+.message-bubble h1,
+.message-bubble h2,
+.message-bubble h3,
+.message-bubble h4,
+.message-bubble h5,
+.message-bubble h6 {
+  font-size: 0.95rem;
+  font-weight: 600;
+  margin-top: 0.75rem;
+  margin-bottom: 0.25rem;
+}
+
 /* Sources */
 .sources-container {
   margin-top: 0.5rem;
