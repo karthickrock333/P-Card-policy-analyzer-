@@ -1,11 +1,41 @@
-# Deployment Configuration for p-card-policy-analyzer-2.0
-project_id: hd-onedata-uat
-region: us-central1
-service_name: p-card-policy-analyzer-2
-image_name: gcr.io/hd-onedata-uat/p-card-policy-analyzer-2
+# =============================================================================
+# HD SKYE Agent - Deployment Configuration
+# =============================================================================
+# This file defines the deployment parameters for the HD SKYE Agent service.
+# Used by: deploy/deploy.sh
+# =============================================================================
+
+# Service Information
+service_name: hd1d-skye-agent
+description: "HD SKYE - HR Policy RAG Agent with Japanese Cybersecurity Support"
+repository: hd1d-finance-platform
+
+# Docker Configuration
+dockerfile: Dockerfile
+
+# Cloud Run Configuration
 port: 8080
-env_vars:
-  PROJECT_ID: hd-onedata-uat
-  REGION: us-central1
-  LLM_MODEL: gemini-2.0-flash
-  LOG_LEVEL: INFO
+memory: 2Gi
+cpu: 2
+min_instances: 0
+max_instances: 10
+timeout: 300s
+concurrency: 100
+
+# Security & Access
+allow_unauthenticated: false
+enable_iap: true
+no_cpu_throttling: true
+session_affinity: true
+ingress: all
+
+# Environment Variables (use ${PROJECT_ID} and ${ENVIRONMENT} as placeholders)
+# These are defaults, overridden by env/*.yaml files
+env_vars: "NODE_ENV=production"
+
+# Build Arguments for VITE_ variables (injected at Docker build time)
+# VITE_API_BASE_URL is empty since frontend and backend are served from same origin
+build_args: "VITE_API_BASE_URL="
+
+# Secrets (format: ENV_VAR=secret-name:version)
+# secrets: "API_KEY=api-key-secret:latest"
