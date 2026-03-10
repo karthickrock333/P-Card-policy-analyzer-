@@ -2,7 +2,7 @@
 
 HD SKYE is an AI-powered agentic system designed to analyze corporate policies, with a primary focus on P-Card (Procurement Card) allowable and non-allowable expenses. It provides concise, strictly-sourced answers to employee queries to ensure compliance and reduce overhead for corporate card teams.
 
-## 🚀 Key Features
+## 🚀 Key Feature
 
 ### 1. Strict P-Card Logic (v2.1)
 - **Primary Source First**: The system strictly prioritizes `PCard_Allowable_NonAllowable.png` as the single source of truth for all P-Card queries.
