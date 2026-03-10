@@ -234,9 +234,11 @@ function App() {
                       ))}
                     </div>
                   )}
-                  {/* Suggested Questions (Internal) */}
+
+                  {/* Suggested Questions */}
                   {msg.suggestedQuestions && msg.suggestedQuestions.length > 0 && (
                     <div className="suggestions-container">
+                      <div className="suggestions-title">Suggested Questions:</div>
                       <div className="suggestions-list">
                         {msg.suggestedQuestions.map((question, idx) => (
                           <button

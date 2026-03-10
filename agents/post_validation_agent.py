@@ -41,7 +41,7 @@ def validate_and_attribute(answer: str, results: list) -> dict:
     """
     Post-validation:
     1. Detect no-info / fallback answers → clear sources
-    2. Extract only the sources that the LLM actually mentioned or quoted in its answer.
+    2. Extract all unique sources that were provided in the context.
     """
     FALLBACK_PHRASES = [
         "i don't have that information",
@@ -60,22 +60,16 @@ def validate_and_attribute(answer: str, results: list) -> dict:
     if is_no_info or not results:
         return {"final_sources": [], "is_no_info": is_no_info}
 
-    # Only include sources that the LLM actually mentioned in the text
-    possible_sources = {}
+    # Return all unique sources that were in the context
+    seen = set()
+    final_sources = []
     for r in results:
         src = r.get("source", "")
         if src:
             bn = os.path.basename(src)
-            possible_sources[bn.lower()] = bn
-
-    final_sources = []
-    seen = set()
-    for bn_lower, full_bn in possible_sources.items():
-        # Match filename in the answer text
-        if bn_lower in answer_lower:
-            if full_bn not in seen:
-                final_sources.append(full_bn)
-                seen.add(full_bn)
+            if bn and bn not in seen:
+                final_sources.append(bn)
+                seen.add(bn)
     
     return {"final_sources": final_sources, "is_no_info": False}
 
