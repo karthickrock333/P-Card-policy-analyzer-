@@ -18,7 +18,8 @@ from agents.caching_agent import (
 from agents.retrieval_agent import search_vectors
 from agents.translation_agent import translate_response
 from agents.query_understanding_agent import (
-    detect_and_translate, is_translation_request, identify_explicit_language, translate_text
+    detect_and_translate, is_translation_request, identify_explicit_language, translate_text,
+    is_small_talk,
 )
 from agents.post_validation_agent import validate_and_attribute
 from agents.observability_agent import log_agent_step
@@ -38,9 +39,10 @@ The answers should fall into three categories: Non allowable / Allowable / Condi
 - **Tone**: Conversational and helpful, NOT mechanical or legalistic.
 - **FORBIDDEN PHRASES**: Do NOT say "is listed as", "specifically listed", "falls under the category of".
 - **GOLD STANDARD STYLE**: Instead of "Yes, books are listed as allowed", say "Yes, you can use your P-Card for books."
-- **Footnote Decoding**: Explain (*) and (**) in plain sentences.
-  - (*) -> "This must comply with the Global Employee Gift and Celebration Policy."
-  - (**) -> "This must comply with the Third Party, Gifts, Travel and Entertainment Policy."
+- **Footnote Decoding**: When the source data contains (*) or (**) markers, decode them into plain English. Do NOT include the (*) or (**) symbols in your answer.
+  - (*) means "This must comply with the Global Employee Gift and Celebration Policy."
+  - (**) means "This must comply with the Third Party, Gifts, Travel and Entertainment Policy."
+  - NEVER write (*) or (**) in the final answer text. Always replace them with the full explanation above.
 ## RESPONSE STRUCTURE:
 1. **Direct Answer**: Start with a single, clear, conversational sentence giving the bottom line.
 2. **Contextual Detail**: Provide 2-3 helpful sentences. Explain conditions and footnotes here.
@@ -163,6 +165,23 @@ def process_query(
     explicit_lang = identify_explicit_language(question)
     final_target_lang = explicit_lang if explicit_lang else user_lang
 
+    # ── STEP 2.1: Greeting / Small-talk Detection ────────────────────
+    if is_small_talk(question_en):
+        log_agent_step("orchestrator", "Greeting detected — returning friendly response")
+        greeting_msg = (
+            "Hello! How can I assist you today? I'm SKYE, your P-Card policy companion. "
+            "Feel free to ask me anything about P-Card allowable or non-allowable purchases."
+        )
+        if final_target_lang != "en":
+            greeting_msg = translate_text(greeting_msg, final_target_lang) or greeting_msg
+        return {
+            "answer": greeting_msg,
+            "sources": [],
+            "source_links": {},
+            "suggested_questions": [],
+            "show_feedback_prompt": False,
+        }
+
     # ── STEP 3: Handle Translation-Only / Explanation Requests ────────
     _is_trans = is_translation_request(question)
     if _is_trans and history_text_en:
@@ -185,8 +204,8 @@ def process_query(
 
     if not raw_results:
         no_info_msg = (
-            "I could not find a clear match in the P-Card summary tables. "
-            "Please contact CorporateCard@hitachidigital.com for review."
+            "There is currently no clear answer available based on the information in the P-Card policies. "
+            "For further clarification or investigation, please contact CorporateCard@hitachidigital.com."
         )
         final_answer = no_info_msg
         if final_target_lang != "en":
@@ -225,8 +244,8 @@ def process_query(
     # Return the standard fallback message immediately — no LLM call needed.
     if not top_results:
         no_match_msg = (
-            "I could not find a clear match in the P-Card summary tables. "
-            "Please contact CorporateCard@hitachidigital.com for review."
+            "There is currently no clear answer available based on the information in the P-Card policies. "
+            "For further clarification or investigation, please contact CorporateCard@hitachidigital.com."
         )
         final_msg = no_match_msg
         if final_target_lang != "en":

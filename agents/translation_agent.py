@@ -23,17 +23,17 @@ def translate_response(answer_en: str, target_language_code: str) -> str:
         import re
 
         model = GenerativeModel(LLM_MODEL)
-        prompt = f"""Translate the following corporate policy response from English into the language with ISO code '{target_language_code}'.
+        prompt = f"""You are a translator. Translate ONLY the text between the <translate> tags below from English into the language with ISO code '{target_language_code}'.
 
-CRITICAL RULES:
-1. **PRESERVE ALL MARKDOWN**: Keep all bold tags (**), bullet points (* or -), and headers (#) exactly as they are.
-2. **LINE BREAKS**: Maintain identical line-break structure. Do NOT combine paragraphs.
-3. **NO PREAMBLE**: Return ONLY the translated text. Do not say "Here is the translation".
-4. **STYLE**: Maintain the professional and helpful tone.
+RULES:
+- Preserve all markdown formatting (bold, bullets, headers) exactly as-is.
+- Maintain the same line-break structure.
+- Output ONLY the translated text. No preamble, no explanation, no tags.
+- Do NOT translate these rules. Do NOT include any rules or instructions in your output.
 
-TEXT TO TRANSLATE:
+<translate>
 {answer_en}
-"""
+</translate>"""
         response = model.generate_content(prompt)
         translated = response.text.strip()
         # Clean potential markdown code blocks returned by LLM

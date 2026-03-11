@@ -50,7 +50,8 @@ def validate_and_attribute(answer: str, results: list) -> dict:
         "no information about that",
         "please contact your hr portal",
         "not found in the available documents",
-        "i could not find a clear match"
+        "i could not find a clear match",
+        "no clear answer available",
     ]
 
     # Check if the answer is a "no info" fallback
