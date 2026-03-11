@@ -6,11 +6,11 @@ import os
 import json
 from google.cloud import bigquery
 from google.oauth2 import service_account
-from agentic_code.config import (
+from config import (
     PROJECT_ID, BQ_USER_SNAPSHOT_TABLE, BQ_MANAGER_SNAPSHOT_TABLE,
     BQ_GBLC_LIFECYCLE_TABLE, BQ_GBLC_JOB_MAP_TABLE, BQ_CREDENTIALS_PATH,
 )
-from agentic_code.tools.cache_tools import cache
+from tools.cache_tools import cache
 import logging
 
 logger = logging.getLogger("HD_SKYE_AGENT")

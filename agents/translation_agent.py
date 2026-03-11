@@ -5,7 +5,7 @@ Handles final response translation: converts the internal English answer
 to the user's requested language.  Also handles translation-only requests.
 """
 from google.adk.agents import Agent
-from agentic_code.agents.query_understanding_agent import translate_text, detect_and_translate
+from agents.query_understanding_agent import translate_text, detect_and_translate
 import logging
 
 logger = logging.getLogger("HD_SKYE_AGENT")
@@ -19,7 +19,7 @@ def translate_response(answer_en: str, target_language_code: str) -> str:
     logger.info(f"Translating response to {target_language_code} using LLM")
     try:
         from vertexai.generative_models import GenerativeModel
-        from agentic_code.config import LLM_MODEL
+        from config import LLM_MODEL
         import re
 
         model = GenerativeModel(LLM_MODEL)
@@ -55,7 +55,7 @@ def handle_translation_request(
     If the user is requesting a translation of the previous response, perform it.
     Returns the translated response dict, or None if not a translation request.
     """
-    from agentic_code.agents.query_understanding_agent import (
+    from agents.query_understanding_agent import (
         is_translation_request,
         identify_explicit_language,
         detect_and_translate as _dat,

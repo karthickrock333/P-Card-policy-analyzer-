@@ -1,0 +1,22 @@
+# =============================================================================
+# HD SKYE Agent - PROD Environment Configuration
+# =============================================================================
+# This file is gitignored - contains environment-specific settings.
+# =============================================================================
+
+# Custom service account for PROD environment
+service_account: hitachi-fin-service-account@hd-procurement-poc-gemini.iam.gserviceaccount.com
+
+# Build Arguments for VITE_ variables (injected at Docker build time)
+# VITE_API_BASE_URL is empty since frontend and backend are served from same origin
+build_args: "VITE_API_BASE_URL="
+
+# Runtime Environment Variables for Cloud Run
+env_vars: "PROJECT_ID=hd-procurement-poc-gemini,REGION=us-central1,GCS_BUCKET_NAME=hd-procurement-rag-hr-docs,INDEX_ID=1647360888501436416,INDEX_ENDPOINT_ID=projects/822889905902/locations/us-central1/indexEndpoints/7325713923359899648,DEPLOYED_INDEX_ID=p_card_agent2_0_endpoint_1773116285541,FIRESTORE_COLLECTION=hr_policy_chunks,JAPANESE_INDEX_ENDPOINT_ID=projects/822889905902/locations/us-central1/indexEndpoints/5941807015989870592,JAPANESE_DEPLOYED_INDEX_ID=skye_japanese_index_1770116934028,JAPANESE_FIRESTORE_COLLECTION=japanese_policy_chunks,DOCUMENT_AI_OCR_ID=4b48b85382b8fbcd,DOCUMENT_AI_FORM_PARSER_ID=f0f9c44007862ef,DOCUMENT_AI_LOCATION=us,TENANT=hd-skye,HD_SKYE_INDEX_ID=1647360888501436416,HD_SKYE_INDEX_ENDPOINT_ID=projects/822889905902/locations/us-central1/indexEndpoints/7325713923359899648,HD_SKYE_DEPLOYED_INDEX_ID=p_card_agent2_0_endpoint_1773116285541,HD_SKYE_FIRESTORE_DB=hd-skye-db,HD_SKYE_FIRESTORE_COLLECTION=p-card_agent2.0,HD_SKYE_GCS_BUCKET_NAME=hd-skye-rag-us-central1,HD_SKYE_2_0_GCS_PREFIX=hd-skye-2.0/,HD_SKYE_DOCUMENTS_PREFIX=hd-skye-2.0/Documents/p-card agen/,BQ_USER_SNAPSHOT_TABLE=hd-onedata-uat.hd1d_consumption_hds_hr.hr_worker_snapshot_ds_hyperion_feed_hds_erp_vw,BQ_MANAGER_SNAPSHOT_TABLE=hd-onedata-uat.hd1d_consumption_hds_hr.hr_worker_snapshot_manager_okta_hds_erp_vw,BQ_GBLC_LIFECYCLE_TABLE=hd-onedata-uat.hd1d_consumption_gblc_hr.hr_worker_lifecycle_assignment_gblc_erp_vw,NODE_ENV=production"
+
+# Prod-specific Cloud Run settings
+memory: 2Gi
+cpu: 2
+min_instances: 1
+max_instances: 10
+timeout: 300s

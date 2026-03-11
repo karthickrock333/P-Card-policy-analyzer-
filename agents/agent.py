@@ -7,21 +7,21 @@ Provides a central registry of all agents for discovery by the orchestrator.
 from google.adk.agents import Agent
 
 # Import all agents
-from agentic_code.agents.access_control_agent import access_control_agent
-from agentic_code.agents.query_understanding_agent import query_understanding_agent
-from agentic_code.agents.guardrails_agent import guardrails_agent
-from agentic_code.agents.embedding_agent import embedding_agent
-from agentic_code.agents.retrieval_agent import retrieval_agent
-from agentic_code.agents.reranking_agent import reranking_agent
-from agentic_code.agents.generation_agent import generation_agent
-from agentic_code.agents.translation_agent import translation_agent
-from agentic_code.agents.post_validation_agent import post_validation_agent
-from agentic_code.agents.feedback_agent import feedback_agent
-from agentic_code.agents.caching_agent import caching_agent
-from agentic_code.agents.observability_agent import observability_agent
-from agentic_code.agents.parsing_chunking_agent import parsing_chunking_agent
-from agentic_code.agents.indexing_agent import indexing_agent
-from agentic_code.agents.ingestion_agent import ingestion_agent
+from agents.access_control_agent import access_control_agent
+from agents.query_understanding_agent import query_understanding_agent
+from agents.guardrails_agent import guardrails_agent
+from agents.embedding_agent import embedding_agent
+from agents.retrieval_agent import retrieval_agent
+from agents.reranking_agent import reranking_agent
+from agents.generation_agent import generation_agent
+from agents.translation_agent import translation_agent
+from agents.post_validation_agent import post_validation_agent
+from agents.feedback_agent import feedback_agent
+from agents.caching_agent import caching_agent
+from agents.observability_agent import observability_agent
+from agents.parsing_chunking_agent import parsing_chunking_agent
+from agents.indexing_agent import indexing_agent
+from agents.ingestion_agent import ingestion_agent
 
 # Agent registry
 AGENT_REGISTRY = {

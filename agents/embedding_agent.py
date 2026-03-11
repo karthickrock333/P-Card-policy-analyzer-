@@ -5,7 +5,7 @@ Generates vector embeddings for text (queries or document chunks)
 using Vertex AI text-embedding-004.
 """
 from google.adk.agents import Agent
-from agentic_code.tools.embedding_tools import generate_embeddings
+from tools.embedding_tools import generate_embeddings
 from typing import List
 
 

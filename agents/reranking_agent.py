@@ -7,7 +7,7 @@ OPCO entity, holiday/p-card priorities, and region relevance.
 import os
 import re
 from google.adk.agents import Agent
-from agentic_code.tools.opco_tools import (
+from tools.opco_tools import (
     filter_hv_results, is_holiday_query, is_holiday_file, is_p_card_query,
     prioritize_holiday_results, prioritize_pcard_results, get_opco_entity,
     build_opco_context_note,

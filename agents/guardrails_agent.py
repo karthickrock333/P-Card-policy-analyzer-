@@ -8,8 +8,8 @@ redirected, or allowed to proceed:
   - Greeting / small-talk early return
 """
 from google.adk.agents import Agent
-from agentic_code.tools.opco_tools import is_hv_query, is_p_card_query, get_user_opco
-from agentic_code.tools.bq_tools import get_user_roles
+from tools.opco_tools import is_hv_query, is_p_card_query, get_user_opco
+from tools.bq_tools import get_user_roles
 import logging
 
 logger = logging.getLogger("HD_SKYE_AGENT")

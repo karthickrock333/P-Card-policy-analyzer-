@@ -17,7 +17,7 @@ import re
 from google.adk.agents import Agent
 from vertexai.generative_models import GenerativeModel
 from google.cloud import translate_v2 as translate
-from agentic_code.config import LLM_MODEL
+from config import LLM_MODEL
 import logging
 
 logger = logging.getLogger("HD_SKYE_AGENT")
@@ -260,7 +260,7 @@ def understand_query(
     )
     # Fallback: if global query but user has a home location, use home location
     if target_region.lower() == "global" and home_location.lower() != "global":
-        from agentic_code.tools.opco_tools import is_holiday_query
+        from tools.opco_tools import is_holiday_query
         if is_holiday_query(query_en) or intent == "detailed":
             target_region = home_location
 

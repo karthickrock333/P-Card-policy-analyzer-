@@ -1,0 +1,156 @@
+steps:
+  # Step 1: Build Docker image with multiple tags
+  - name: 'gcr.io/cloud-builders/docker'
+    id: 'build-image'
+    entrypoint: 'bash'
+    args:
+      - '-c'
+      - |
+        # Build the docker build command dynamically
+        CMD="docker build"
+        CMD="$$CMD -t ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPOSITORY}/${_SERVICE_NAME}:${_SHORT_SHA}"
+        CMD="$$CMD -t ${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPOSITORY}/${_SERVICE_NAME}:latest"
+        CMD="$$CMD -f ${_DOCKERFILE}"
+        
+        # Add build args if specified (base64 encoded)
+        if [ -n "${_BUILD_ARGS_B64}" ]; then
+          BUILD_ARGS_DECODED=$$(echo "${_BUILD_ARGS_B64}" | base64 -d)
+          # Split by comma and add each as --build-arg
+          IFS=',' read -ra ARGS <<< "$$BUILD_ARGS_DECODED"
+          for arg in "$${ARGS[@]}"; do
+            CMD="$$CMD --build-arg $$arg"
+          done
+        fi
+        
+        CMD="$$CMD ${_BUILD_CONTEXT}"
+        
+        echo "Executing: $$CMD"
+        eval $$CMD
+
+  # Step 2: Push the image to Artifact Registry
+  - name: 'gcr.io/cloud-builders/docker'
+    id: 'push-image'
+    args:
+      - 'push'
+      - '--all-tags'
+      - '${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPOSITORY}/${_SERVICE_NAME}'
+    waitFor: ['build-image']
+
+  # Step 3: Deploy to Cloud Run
+  - name: 'gcr.io/google.com/cloudsdktool/cloud-sdk:slim'
+    id: 'deploy-service'
+    entrypoint: 'bash'
+    args:
+      - '-c'
+      - |
+        # Build the gcloud run deploy command dynamically
+        CMD="gcloud run deploy ${_SERVICE_NAME}"
+        CMD="$$CMD --image=${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPOSITORY}/${_SERVICE_NAME}:${_SHORT_SHA}"
+        CMD="$$CMD --platform=managed"
+        CMD="$$CMD --region=${_REGION}"
+        CMD="$$CMD --port=${_PORT}"
+        CMD="$$CMD --memory=${_MEMORY}"
+        CMD="$$CMD --cpu=${_CPU}"
+        CMD="$$CMD --min-instances=${_MIN_INSTANCES}"
+        CMD="$$CMD --max-instances=${_MAX_INSTANCES}"
+        CMD="$$CMD --timeout=${_TIMEOUT}"
+        CMD="$$CMD --concurrency=${_CONCURRENCY}"
+        
+        # Add service account if specified
+        if [ -n "${_SERVICE_ACCOUNT_EMAIL}" ]; then
+          CMD="$$CMD --service-account=${_SERVICE_ACCOUNT_EMAIL}"
+        fi
+        
+        # Add authentication setting
+        if [ "${_ALLOW_UNAUTHENTICATED}" = "true" ]; then
+          CMD="$$CMD --allow-unauthenticated"
+        else
+          CMD="$$CMD --no-allow-unauthenticated"
+        fi
+        
+        # Add IAP if enabled
+        if [ "${_ENABLE_IAP}" = "true" ]; then
+          CMD="gcloud beta run deploy ${_SERVICE_NAME}"
+          CMD="$$CMD --image=${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPOSITORY}/${_SERVICE_NAME}:${_SHORT_SHA}"
+          CMD="$$CMD --platform=managed"
+          CMD="$$CMD --region=${_REGION}"
+          CMD="$$CMD --port=${_PORT}"
+          CMD="$$CMD --memory=${_MEMORY}"
+          CMD="$$CMD --cpu=${_CPU}"
+          CMD="$$CMD --min-instances=${_MIN_INSTANCES}"
+          CMD="$$CMD --max-instances=${_MAX_INSTANCES}"
+          CMD="$$CMD --timeout=${_TIMEOUT}"
+          CMD="$$CMD --concurrency=${_CONCURRENCY}"
+          CMD="$$CMD --iap"
+          CMD="$$CMD --no-allow-unauthenticated"
+          if [ -n "${_SERVICE_ACCOUNT_EMAIL}" ]; then
+            CMD="$$CMD --service-account=${_SERVICE_ACCOUNT_EMAIL}"
+          fi
+        fi
+        
+        # Add CPU throttling setting
+        if [ "${_NO_CPU_THROTTLING}" = "true" ]; then
+          CMD="$$CMD --no-cpu-throttling"
+        fi
+        
+        # Add session affinity if enabled
+        if [ "${_SESSION_AFFINITY}" = "true" ]; then
+          CMD="$$CMD --session-affinity"
+        fi
+        
+        # Add ingress setting
+        if [ -n "${_INGRESS}" ]; then
+          CMD="$$CMD --ingress=${_INGRESS}"
+        fi
+        
+        # Add environment variables if specified (base64 encoded)
+        if [ -n "${_ENV_VARS_B64}" ]; then
+          ENV_VARS_DECODED=$$(echo "${_ENV_VARS_B64}" | base64 -d)
+          CMD="$$CMD --set-env-vars=\"$$ENV_VARS_DECODED\""
+        fi
+        
+        # Add secrets if specified (base64 encoded)
+        if [ -n "${_SECRETS_B64}" ]; then
+          SECRETS_DECODED=$$(echo "${_SECRETS_B64}" | base64 -d)
+          CMD="$$CMD --set-secrets=\"$$SECRETS_DECODED\""
+        fi
+        
+        echo "Executing: $$CMD"
+        eval $$CMD
+    waitFor: ['push-image']
+
+images:
+  - '${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPOSITORY}/${_SERVICE_NAME}:${_SHORT_SHA}'
+  - '${_REGION}-docker.pkg.dev/$PROJECT_ID/${_REPOSITORY}/${_SERVICE_NAME}:latest'
+
+options:
+  logging: CLOUD_LOGGING_ONLY
+  machineType: 'E2_HIGHCPU_8'
+  dynamicSubstitutions: true
+
+# Default substitutions (can be overridden)
+substitutions:
+  _REGION: 'us-central1'
+  _REPOSITORY: 'hd1d-platform'
+  _SERVICE_NAME: ''
+  _SHORT_SHA: 'latest'
+  _DOCKERFILE: 'Dockerfile'
+  _BUILD_CONTEXT: '.'
+  _PORT: '8080'
+  _MEMORY: '1Gi'
+  _CPU: '1'
+  _MIN_INSTANCES: '0'
+  _MAX_INSTANCES: '10'
+  _TIMEOUT: '300s'
+  _CONCURRENCY: '80'
+  _SERVICE_ACCOUNT_EMAIL: ''
+  _ALLOW_UNAUTHENTICATED: 'false'
+  _ENABLE_IAP: 'false'
+  _NO_CPU_THROTTLING: 'false'
+  _SESSION_AFFINITY: 'false'
+  _INGRESS: 'all'
+  _ENV_VARS_B64: ''
+  _SECRETS_B64: ''
+  _BUILD_ARGS_B64: ''
+
+timeout: '1800s'

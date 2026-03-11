@@ -3,7 +3,7 @@ cache_tools.py - Redis caching utilities used across all agents.
 """
 import redis
 import json
-from agentic_code.config import REDIS_HOST, REDIS_PORT, REDIS_PASSWORD
+from config import REDIS_HOST, REDIS_PORT, REDIS_PASSWORD
 
 
 class RedisCache:

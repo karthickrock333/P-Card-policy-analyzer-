@@ -7,7 +7,7 @@ formatting rules.
 """
 from google.adk.agents import Agent
 from vertexai.generative_models import GenerativeModel
-from agentic_code.config import LLM_MODEL
+from config import LLM_MODEL
 import logging
 
 logger = logging.getLogger("HD_SKYE_AGENT")

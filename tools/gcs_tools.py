@@ -3,7 +3,7 @@ gcs_tools.py - Google Cloud Storage helpers (upload, download, signed URLs).
 """
 import datetime
 from google.cloud import storage
-from agentic_code.config import PROJECT_ID, GCS_BUCKET_NAME
+from config import PROJECT_ID, GCS_BUCKET_NAME
 
 
 def upload_blob(bucket_name: str, source_file: str, dest_blob: str):

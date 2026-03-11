@@ -7,7 +7,7 @@ for the ingestion pipeline.
 import os
 import io
 from google.adk.agents import Agent
-from agentic_code.config import PROJECT_ID, DOCUMENT_AI_OCR_ID, DOCUMENT_AI_FORM_PARSER_ID, DOCUMENT_AI_LOCATION
+from config import PROJECT_ID, DOCUMENT_AI_OCR_ID, DOCUMENT_AI_FORM_PARSER_ID, DOCUMENT_AI_LOCATION
 import logging
 
 logger = logging.getLogger("HD_SKYE_AGENT")

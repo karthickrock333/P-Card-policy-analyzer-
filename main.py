@@ -15,10 +15,10 @@ from fastapi.responses import FileResponse, RedirectResponse, HTMLResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
-from agentic_code.agents.orchestrator import process_query
-from agentic_code.agents.caching_agent import clear_history
-from agentic_code.agents.feedback_agent import submit_feedback
-from agentic_code.tools.gcs_tools import generate_signed_url
+from agents.orchestrator import process_query
+from agents.caching_agent import clear_history
+from agents.feedback_agent import submit_feedback
+from tools.gcs_tools import generate_signed_url
 
 app = FastAPI(title="HD SKYE Agentic System")
 
@@ -100,7 +100,7 @@ def get_document(filename: str):
 @app.get("/agents")
 def list_agents_endpoint():
     """List all registered agents and their descriptions."""
-    from agentic_code.agents.agent import AGENT_REGISTRY
+    from agents.agent import AGENT_REGISTRY
     return {
         name: {"description": agent.description}
         for name, agent in AGENT_REGISTRY.items()

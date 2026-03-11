@@ -6,11 +6,11 @@ Firestore → upsert into vector index.
 """
 from google.cloud import firestore
 from google.adk.agents import Agent
-from agentic_code.config import PROJECT_ID, FIRESTORE_COLLECTION, FIRESTORE_DATABASE, GCS_BUCKET_NAME, GCS_PREFIX
-from agentic_code.agents.parsing_chunking_agent import read_document, chunk_text, detect_language
-from agentic_code.tools.embedding_tools import generate_embeddings
-from agentic_code.tools.gcs_tools import list_blobs, download_blob
-from agentic_code.agents.indexing_agent import update_index
+from config import PROJECT_ID, FIRESTORE_COLLECTION, FIRESTORE_DATABASE, GCS_BUCKET_NAME, GCS_PREFIX
+from agents.parsing_chunking_agent import read_document, chunk_text, detect_language
+from tools.embedding_tools import generate_embeddings
+from tools.gcs_tools import list_blobs, download_blob
+from agents.indexing_agent import update_index
 import os
 import logging
 import tempfile

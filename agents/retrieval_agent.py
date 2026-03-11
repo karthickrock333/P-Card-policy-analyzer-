@@ -12,11 +12,11 @@ from google.adk.agents import Agent
 from vertexai.language_models import TextEmbeddingInput, TextEmbeddingModel
 import vertexai
 
-from agentic_code.config import (
+from config import (
     PROJECT_ID, REGION, INDEX_ENDPOINT_ID, DEPLOYED_INDEX_ID,
     FIRESTORE_COLLECTION, FIRESTORE_DATABASE, TENANT,
 )
-from agentic_code.tools.cache_tools import cache
+from tools.cache_tools import cache
 import logging
 
 logger = logging.getLogger("HD_SKYE_AGENT")

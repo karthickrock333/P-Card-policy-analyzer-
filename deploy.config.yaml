@@ -6,8 +6,8 @@
 # =============================================================================
 
 # Service Information
-service_name: hd1d-skye-agent
-description: "HD SKYE - HR Policy RAG Agent with Japanese Cybersecurity Support"
+service_name: hd1d-pcard-policy-analyser-agent
+description: "New p-card agent with new set of dataset"
 repository: hd1d-finance-platform
 
 # Docker Configuration

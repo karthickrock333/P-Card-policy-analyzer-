@@ -9,15 +9,15 @@ whether to permit or deny the query.
 Tools used: bq_tools (BigQuery), cache_tools (Redis).
 """
 from google.adk.agents import Agent
-from agentic_code.tools.bq_tools import (
+from tools.bq_tools import (
     get_user_details_from_bq,
     get_manager_details_from_bq,
     check_is_manager,
     get_user_roles,
     get_direct_reports_countries,
 )
-from agentic_code.tools.cache_tools import cache
-from agentic_code.config import PROJECT_ID, FIRESTORE_DATABASE
+from tools.cache_tools import cache
+from config import PROJECT_ID, FIRESTORE_DATABASE
 import logging
 
 logger = logging.getLogger("HD_SKYE_AGENT")

@@ -7,7 +7,7 @@ import time
 from google.api_core import exceptions
 from vertexai.language_models import TextEmbeddingInput, TextEmbeddingModel
 import vertexai
-from agentic_code.config import PROJECT_ID, REGION, EMBEDDING_MODEL
+from config import PROJECT_ID, REGION, EMBEDDING_MODEL
 
 
 def get_embedding_model():

@@ -10,7 +10,7 @@ top-ranked retrieved results that are actually in the context.
 import os
 import re
 from google.adk.agents import Agent
-from agentic_code.config import LLM_MODEL
+from config import LLM_MODEL
 import logging
 
 logger = logging.getLogger("HD_SKYE_AGENT")

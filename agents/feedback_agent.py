@@ -4,7 +4,7 @@ feedback_agent.py
 Handles user feedback submission to Firestore.
 """
 from google.adk.agents import Agent
-from agentic_code.config import PROJECT_ID
+from config import PROJECT_ID
 from datetime import datetime
 import logging
 

@@ -6,7 +6,7 @@ and deploys vector indexes.
 """
 from google.cloud import aiplatform
 from google.adk.agents import Agent
-from agentic_code.config import PROJECT_ID, REGION, INDEX_ID, INDEX_ENDPOINT_ID, DEPLOYED_INDEX_ID
+from config import PROJECT_ID, REGION, INDEX_ID, INDEX_ENDPOINT_ID, DEPLOYED_INDEX_ID
 import logging
 
 logger = logging.getLogger("HD_SKYE_AGENT")
