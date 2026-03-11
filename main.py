@@ -6,8 +6,8 @@ import sys
 import os
 from pathlib import Path
 
-# Ensure project root is in path
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+# Ensure the package directory (where agents/, tools/, config.py live) is in path
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from fastapi import FastAPI, Request
 from fastapi.staticfiles import StaticFiles
@@ -111,7 +111,7 @@ def list_agents_endpoint():
 
 @app.get("/")
 async def serve_index():
-    if not STATIC_DIR.exists():
+    if not STATIC_DIR.exists(): 
         return HTMLResponse("<h1>Frontend not built</h1><p>Run 'cd frontend && npm run build'</p>", status_code=404)
     index = STATIC_DIR / "index.html"
     return FileResponse(str(index)) if index.exists() else HTMLResponse("<h1>index.html not found</h1>", status_code=404)

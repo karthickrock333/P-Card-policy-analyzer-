@@ -60,17 +60,49 @@ def validate_and_attribute(answer: str, results: list) -> dict:
     if is_no_info or not results:
         return {"final_sources": [], "is_no_info": is_no_info}
 
-    # Return all unique sources that were in the context
+    # Primary gold sources — always attributed when present in context
+    GOLD_SOURCE_NAMES = ["PCard_Allowable_NonAllowable.png", "pcard_gold_source.md"]
+
+    # Secondary sources — only attributed when the answer actually references
+    # the corresponding policy.  The LLM is prompted to decode (*) / (**)
+    # footnotes, so if it didn't mention these policies the PDF wasn't used.
+    SECONDARY_SOURCE_SIGNALS = {
+        "Global Employee Gift and Celebration Policy v.2.1.pdf": [
+            "global employee gift",
+            "gift and celebration policy",
+        ],
+        "Third Party Gifts Travel and Entertainment Policy.pdf": [
+            "third party",
+            "gifts, travel and entertainment",
+            "third-party gifts",
+        ],
+    }
+
     seen = set()
     final_sources = []
     for r in results:
         src = r.get("source", "")
-        if src:
-            bn = os.path.basename(src)
-            if bn and bn not in seen:
-                final_sources.append(bn)
-                seen.add(bn)
-    
+        if not src:
+            continue
+        bn = os.path.basename(src)
+        if not bn or bn in seen:
+            continue
+
+        # Gold / primary sources are always included
+        if any(name in bn for name in GOLD_SOURCE_NAMES):
+            final_sources.append(bn)
+            seen.add(bn)
+            continue
+
+        # Secondary sources: include only if the answer mentions the policy
+        signals = SECONDARY_SOURCE_SIGNALS.get(bn)
+        if signals and any(sig in answer_lower for sig in signals):
+            final_sources.append(bn)
+            seen.add(bn)
+            logger.info(f"[post_validation] Secondary source attributed: {bn}")
+        elif signals:
+            logger.info(f"[post_validation] Secondary source SKIPPED (not referenced in answer): {bn}")
+
     return {"final_sources": final_sources, "is_no_info": False}
 
 
