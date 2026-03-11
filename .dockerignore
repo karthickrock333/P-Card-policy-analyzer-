@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+*.pyc
+.git/
+.gitignore
+node_modules/
+frontend/dist/
+frontend/node_modules/
+*.md
+test/
+auth.json
+.env
+.env.*
