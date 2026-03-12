@@ -24,7 +24,7 @@ concurrency: 100
 
 # Security & Access
 allow_unauthenticated: false
-enable_iap: true
+enable_iap: false
 no_cpu_throttling: true
 session_affinity: true
 ingress: all

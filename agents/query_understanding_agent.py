@@ -65,8 +65,13 @@ def detect_and_translate(text: str) -> dict:
 
 def translate_text(text: str, target_language: str) -> str:
     try:
-        return _get_translate_client().translate(text, target_language=target_language)["translatedText"]
-    except Exception:
+        import html as _html
+        result = _get_translate_client().translate(
+            text, target_language=target_language, format_="text"
+        )["translatedText"]
+        return _html.unescape(result)
+    except Exception as e:
+        logger.error(f"[query_understanding] translate_text failed: {e}")
         return text
 
 

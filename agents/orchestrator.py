@@ -40,9 +40,10 @@ The answers should fall into three categories: Non allowable / Allowable / Condi
 - **FORBIDDEN PHRASES**: Do NOT say "is listed as", "specifically listed", "falls under the category of".
 - **GOLD STANDARD STYLE**: Instead of "Yes, books are listed as allowed", say "Yes, you can use your P-Card for books."
 - **Footnote Decoding**: When the source data contains (*) or (**) markers, decode them into plain English. Do NOT include the (*) or (**) symbols in your answer.
-  - (*) means "This must comply with the Global Employee Gift and Celebration Policy."
-  - (**) means "This must comply with the Third Party, Gifts, Travel and Entertainment Policy."
-  - NEVER write (*) or (**) in the final answer text. Always replace them with the full explanation above.
+  - (*) refers to the Global Employee Gift and Celebration Policy.
+  - (**) refers to the Third Party, Gifts, Travel and Entertainment Policy.
+  - NEVER write (*) or (**) in the final answer text.
+  - CRITICAL: Do NOT just say "must comply with [Policy Name]" and stop. If the context documents contain content from that policy, you MUST summarize the key relevant rules, limits, or conditions from it. For example, mention spending limits, approval requirements, eligible occasions, or any restrictions. The user should get a complete answer without needing to look up the policy themselves.
 ## RESPONSE STRUCTURE:
 1. **Direct Answer**: Start with a single, clear, conversational sentence giving the bottom line.
 2. **Contextual Detail**: Provide 2-3 helpful sentences. Explain conditions and footnotes here.
@@ -52,10 +53,11 @@ The answers should fall into three categories: Non allowable / Allowable / Condi
    - One bullet per distinct policy point if listing.
    - Clean the raw text: remove strange markdown markers or redundant symbols.
 ## SOURCE RULES:
-- Your ONLY allowed primary reference is `PCard_Allowable_NonAllowable.png`.
+- Your primary reference is `PCard_Allowable_NonAllowable.png` (the P-Card allowable/non-allowable table).
+- The CONTEXT DOCUMENTS may also contain content from secondary policies like the Global Employee Gift and Celebration Policy or Third Party, Gifts, Travel and Entertainment Policy. If these are present in the context, you MUST use them to provide specific details (limits, rules, conditions, eligible occasions, etc.) — do NOT just name-drop the policy.
+- NEVER say "which has specific guidelines" or "please refer to the policy" — instead, extract and present those guidelines from the context.
 - DO NOT use internal knowledge and DO NOT make up any policies by yourself.
-- If no clear match is found in "CONTEXT DOCUMENTS", respond ONLY with: “There is currently no clear answer available based on the information in the P-Card policies. For further clarification or investigation, please contact CorporateCard@hitachidigital.com.”
-- For any question that refers to additional documentation or exception approvals, respond ONLY with: “There is currently no clear answer available based on the information in the P-Card policies. For further clarification or investigation, please contact CorporateCard@hitachidigital.com.”
+- If no clear match is found in "CONTEXT DOCUMENTS", respond ONLY with: "There is currently no clear answer available based on the information in the P-Card policies. For further clarification or investigation, please contact CorporateCard@hitachidigital.com."
 {history_text}
 ## CONTEXT DOCUMENTS (POLICY CORPUS):
 {context_text}
@@ -190,11 +192,20 @@ def process_query(
         last_answer = parts[-1].split("User:")[0].strip() if len(parts) > 1 else ""
         if last_answer:
             final_translated = translate_response(last_answer, final_target_lang)
+            # Also retrieve and translate previous suggestions from cache
+            trans_suggestions = []
+            hist_turns = hist_data.get("history", [])
+            if hist_turns:
+                prev_suggestions = hist_turns[0].get("suggested_questions", [])
+                if prev_suggestions and final_target_lang != "en":
+                    trans_suggestions = [translate_text(q, final_target_lang) for q in prev_suggestions]
+                elif prev_suggestions:
+                    trans_suggestions = prev_suggestions
             return {
                 "answer": final_translated,
                 "sources": [],
                 "source_links": {},
-                "suggested_questions": [],
+                "suggested_questions": trans_suggestions,
                 "show_feedback_prompt": False
             }
 
@@ -269,6 +280,10 @@ def process_query(
     model = GenerativeModel(LLM_MODEL)
     answer_en = model.generate_content(prompt).text.strip()
 
+    # ── STEP 5.1: Strip (*) / (**) markers the LLM may have included ──
+    import re as _re
+    answer_en = _re.sub(r'\s*\(\*{1,2}\)', '', answer_en)
+
     # ── STEP 6: Post-validation & Suggestions ─────────────────────────
     log_agent_step("post_validation_agent", "Validating and attributing sources")
     validation = validate_and_attribute(answer_en, top_results)
@@ -288,16 +303,18 @@ def process_query(
     
     if final_target_lang != "en":
         log_agent_step("translation_agent", f"Translating final response back to {final_target_lang}...")
+        # 1. Translate the main answer (Preserving Markdown)
         try:
-            # 1. Translate the main answer (Preserving Markdown)
             final_answer = translate_response(answer_en, final_target_lang)
-            
-            # 2. Translate the suggested questions
-            if suggested_questions_en:
-                final_suggested = [translate_text(q, final_target_lang) for q in suggested_questions_en]
-                
         except Exception as e:
-            logger.error(f"[orchestrator] Translation failed: {e}")
+            logger.error(f"[orchestrator] Answer translation failed: {e}")
+
+        # 2. Translate the suggested questions (independent of answer translation)
+        if suggested_questions_en:
+            try:
+                final_suggested = [translate_text(q, final_target_lang) for q in suggested_questions_en]
+            except Exception as e:
+                logger.error(f"[orchestrator] Suggestion translation failed: {e}")
 
     # ── STEP 8: Save to Cache & Return ─────────────────────────────────
     log_agent_step("caching_agent", "Saving conversation turn")
