@@ -99,7 +99,7 @@ def handle_translation_request(
 
 translation_agent = Agent(
     name="translation_agent",
-    model="gemini-2.0-flash",
+    model="gemini-2.5-flash",
     description="Translates final responses to the user's language and handles translation-only requests.",
     instruction="""You are the Translation Agent.
 Use translate_response to convert English answers to the user's language.

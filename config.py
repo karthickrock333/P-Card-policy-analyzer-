@@ -44,7 +44,7 @@ REDIS_PASSWORD = os.getenv("REDIS_PASSWORD", "")
 
 # ─── Application ─────────────────────────────────────────────────────────────
 TENANT = os.getenv("TENANT", "hd-skye")
-LLM_MODEL = os.getenv("LLM_MODEL", "gemini-2.0-flash")
+LLM_MODEL = os.getenv("LLM_MODEL", "gemini-2.5-flash")
 EMBEDDING_MODEL = os.getenv("EMBEDDING_MODEL", "text-embedding-004")
 
 # ─── Super Admin Collection ──────────────────────────────────────────────────

@@ -61,7 +61,7 @@ def update_index(vectors: list, ids: list) -> dict:
 
 indexing_agent = Agent(
     name="indexing_agent",
-    model="gemini-2.0-flash",
+    model="gemini-2.5-flash",
     description="Manages Vertex AI Matching Engine vector index operations.",
     instruction="Use get_index_status and update_index tools to manage the vector index.",
     tools=[get_index_status, update_index],

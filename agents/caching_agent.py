@@ -61,7 +61,7 @@ def clear_history(session_id: str) -> dict:
 
 caching_agent = Agent(
     name="caching_agent",
-    model="gemini-2.0-flash",
+    model="gemini-2.5-flash",
     description="Manages conversation history and response caching in Redis.",
     instruction="""You are the Caching Agent.
 Use get_conversation_history to retrieve history.

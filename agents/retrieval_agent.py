@@ -152,7 +152,7 @@ def search_vectors(query_text: str, top_k: int = 10) -> List[dict]:
 
 retrieval_agent = Agent(
     name="retrieval_agent",
-    model="gemini-2.0-flash",
+    model="gemini-2.5-flash",
     description="Searches vector index for relevant P-Card policy document chunks.",
     instruction="""You are the Retrieval Agent.
 Use the search_vectors tool to find relevant document chunks for a given query.

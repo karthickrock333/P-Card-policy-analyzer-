@@ -71,7 +71,7 @@ def log_agent_step(agent_name: str, step: str, details: str = "") -> str:
 
 observability_agent = Agent(
     name="observability_agent",
-    model="gemini-2.0-flash",
+    model="gemini-2.5-flash",
     description="Structured logging and observability for the agentic pipeline.",
     instruction="Log pipeline steps and user context using the provided tools.",
     tools=[log_user_context, log_agent_step],

@@ -30,7 +30,7 @@ def apply_guardrails(
 
 guardrails_agent = Agent(
     name="guardrails_agent",
-    model="gemini-2.0-flash",
+    model="gemini-2.5-flash",
     description="Pre-processing guardrails: HV blocking, P-Card gating, greeting detection.",
     instruction="""You are the Guardrails Agent.
 Evaluate the query against safety/permission rules using apply_guardrails.

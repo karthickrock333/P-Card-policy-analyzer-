@@ -95,7 +95,7 @@ def check_access(email: str, target_region: str, teams_metadata: dict = None, da
 
 access_control_agent = Agent(
     name="access_control_agent",
-    model="gemini-2.0-flash",
+    model="gemini-2.5-flash",
     description="Determines if the user is authorized to access HR policy data for a given region.",
     instruction="""You are the Access Control Agent for HD SKYE.
 Your job:

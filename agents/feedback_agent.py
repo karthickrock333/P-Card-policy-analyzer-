@@ -30,7 +30,7 @@ def submit_feedback(session_id: str, helpful: bool, comment: str = "") -> dict:
 
 feedback_agent = Agent(
     name="feedback_agent",
-    model="gemini-2.0-flash",
+    model="gemini-2.5-flash",
     description="Handles user feedback submission to Firestore.",
     instruction="Submit user feedback using the submit_feedback tool.",
     tools=[submit_feedback],

@@ -46,7 +46,7 @@ def rerank_and_filter(
 
 reranking_agent = Agent(
     name="reranking_agent",
-    model="gemini-2.0-flash",
+    model="gemini-2.5-flash",
     description="Re-ranks and filters retrieval results by region, OPCO, holiday/pcard priority.",
     instruction="""You are the Reranking Agent.
 Use rerank_and_filter to post-process retrieved results.

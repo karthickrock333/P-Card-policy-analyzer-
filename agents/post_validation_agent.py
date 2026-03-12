@@ -71,11 +71,14 @@ def validate_and_attribute(answer: str, results: list) -> dict:
         "Global Employee Gift and Celebration Policy v.2.1.pdf": [
             "global employee gift",
             "gift and celebration policy",
+            "celebration policy",
+            "customer gift policy",
         ],
         "Third Party Gifts Travel and Entertainment Policy.pdf": [
             "third party",
             "gifts, travel and entertainment",
             "third-party gifts",
+            "entertainment policy",
         ],
     }
 
@@ -109,7 +112,7 @@ def validate_and_attribute(answer: str, results: list) -> dict:
 
 post_validation_agent = Agent(
     name="post_validation_agent",
-    model="gemini-2.0-flash",
+    model="gemini-2.5-flash",
     description="Validates generated answers and attributes source documents.",
     instruction="""You are the Post-Validation Agent.
 Use validate_and_attribute to check the answer quality and identify contributing source documents.

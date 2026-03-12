@@ -291,7 +291,7 @@ def understand_query(
 
 query_understanding_agent = Agent(
     name="query_understanding_agent",
-    model="gemini-2.0-flash",
+    model="gemini-2.5-flash",
     description="Analyzes raw user queries: translates, detects intent, extracts geography, identifies employees.",
     instruction="""You are the Query Understanding Agent for HD SKYE.
 Your job is to analyze user queries and produce structured understanding.

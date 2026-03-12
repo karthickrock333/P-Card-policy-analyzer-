@@ -110,7 +110,7 @@ def generate_answer(
 
 generation_agent = Agent(
     name="generation_agent",
-    model="gemini-2.0-flash",
+    model="gemini-2.5-flash",
     description="Generates HR policy answers using Gemini with comprehensive prompt engineering.",
     instruction="""You are the Generation Agent.
 Use generate_answer to produce the final English answer given the context, query, and metadata.

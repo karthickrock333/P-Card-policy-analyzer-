@@ -22,7 +22,7 @@ def embed_query(query: str) -> List[float]:
 
 embedding_agent = Agent(
     name="embedding_agent",
-    model="gemini-2.0-flash",
+    model="gemini-2.5-flash",
     description="Generates vector embeddings for text using Vertex AI text-embedding-004.",
     instruction="""You are the Embedding Agent.
 Generate embeddings for provided text using the embed_texts or embed_query tools.

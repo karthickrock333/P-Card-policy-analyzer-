@@ -121,7 +121,7 @@ def detect_language(text: str) -> str:
 
 parsing_chunking_agent = Agent(
     name="parsing_chunking_agent",
-    model="gemini-2.0-flash",
+    model="gemini-2.5-flash",
     description="Parses documents (PDF/DOCX) and chunks text for embedding.",
     instruction="Use read_document and chunk_text tools to process files for ingestion.",
     tools=[read_document, chunk_text, detect_language],

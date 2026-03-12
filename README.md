@@ -46,7 +46,7 @@ The project is configured for containerized deployment (e.g., Google Cloud Run).
 Required variables in `.env`:
 - `PROJECT_ID`: Your GCP Project ID.
 - `REGION`: Deployment region (default: `us-central1`).
-- `LLM_MODEL`: `gemini-2.0-flash`.
+- `LLM_MODEL`: `gemini-2.5-flash`.
 - `GCS_BUCKET_NAME`: Bucket where policy documents are stored.
 
 ---

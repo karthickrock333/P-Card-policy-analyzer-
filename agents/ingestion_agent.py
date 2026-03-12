@@ -107,7 +107,7 @@ def ingest_from_gcs(prefix: str = GCS_PREFIX) -> dict:
 
 ingestion_agent = Agent(
     name="ingestion_agent",
-    model="gemini-2.0-flash",
+    model="gemini-2.5-flash",
     description="End-to-end document ingestion: parse, chunk, embed, store in Firestore.",
     instruction="Use ingest_document for single files, ingest_from_gcs for batch GCS ingestion.",
     tools=[ingest_document, ingest_from_gcs],
