@@ -2,16 +2,20 @@ from __future__ import annotations
 """
 orchestrator.py
 ================
-Simplified P-Card only Orchestrator with refined Multilingual Support.
-Fixes for markdown preservation, translated suggestions, and source visibility.
+P-Card Orchestrator with Parallel & Async Execution Patterns.
+Uses ThreadPoolExecutor to run independent agents in parallel phases.
 """
 import os
+import re
+import json
 import time
 import logging
 import vertexai
+from concurrent.futures import ThreadPoolExecutor
 from vertexai.generative_models import GenerativeModel
 
-from config import PROJECT_ID, REGION, LLM_MODEL
+from config import PROJECT_ID, REGION, LLM_MODEL, TENANT
+from tools.cache_tools import cache as redis_cache
 from agents.caching_agent import (
     get_conversation_history, save_conversation_turn,
 )
@@ -76,7 +80,6 @@ Output a raw JSON array of 3 strings only. No markdown, no explanation.
 Question: {query}
 Answer: {answer}
 Context excerpt: {context[:2000]}"""
-        import json, re
         text = model.generate_content(prompt).text.strip()
         text = re.sub(r"```(?:json)?", "", text).replace("```", "").strip()
         questions = json.loads(text)
@@ -114,7 +117,6 @@ def _filter_context_strictly(query: str, results: list) -> list:
         return []  # Caller will handle the fallback email message
 
     # ── Rule 3: Inspect PNG text for footnote markers ─────────────────────────
-    import re
     combined_png_text = " ".join(r.get("text", "") for r in png_chunks)
     # Use regex: (**) must be checked before (*) to avoid substring false-positive.
     # (*) should ONLY match a lone single star — NOT inside (**).
@@ -140,35 +142,81 @@ def _filter_context_strictly(query: str, results: list) -> list:
     return filtered
 
 
+# ─── Pattern 8: Agent Timing & Profiling ─────────────────────────────────────
+
+def _print_agent_timings(agent_timings: dict, total_time: float):
+    """Print a structured timing summary showing parallelization savings."""
+    print("\n" + "═" * 75)
+    print("              PARALLEL AGENT EXECUTION SUMMARY")
+    print("═" * 75)
+    for name, elapsed in agent_timings.items():
+        marker = "  ⚡" if "PARALLEL" in name else "    "
+        print(f"{marker} {name:<50} {elapsed:.3f}s")
+    print("─" * 75)
+    sum_individual = sum(
+        v for k, v in agent_timings.items()
+        if "PARALLEL" not in k and "PHASE" not in k
+    )
+    print(f"  Sum of all agents (if sequential): {sum_individual:.3f}s")
+    print(f"  Actual wall time (with parallel):  {total_time:.3f}s")
+    if total_time > 0:
+        saved = sum_individual - total_time
+        factor = sum_individual / total_time if total_time > 0 else 1.0
+        print(f"  Time saved by parallelization:     {saved:.3f}s")
+        print(f"  Speedup factor:                    {factor:.2f}x")
+    print("═" * 75 + "\n")
+
+
 def process_query(
     question: str,
     session_id: str = "default",
     teams_metadata: dict = None,
     data_scope: str = "regional",
 ) -> dict:
-    """The main P-Card agent entry point with full multilingual pipeline."""
+    """P-Card pipeline with parallel agent execution (Pattern 1, 3, 6, 8)."""
     vertexai.init(project=PROJECT_ID, location=REGION)
     pipeline_start = time.time()
+    agent_timings = {}
     log_agent_step("orchestrator", "START", f"Q: {question[:50]}... | Session: {session_id}")
+    logger.info("HD SKYE Orchestrator: v3.0 PARALLEL mode active")
 
-    # ── STEP 1: Multilingual Detection & Translation ──────────────────
-    logger.info("HD SKYE Orchestrator: v2.1 STRICT-ONLY mode active")
-    tr_info = detect_and_translate(question)
+    pool = ThreadPoolExecutor(max_workers=4)
+
+    # ═══ PHASE 1 — Parallel: Translation ‖ History ‖ Explicit Language ════
+    #   All 3 are independent — fire them simultaneously at t=0
+    _p1 = time.time()
+
+    def _detect_translate():
+        t = time.time()
+        r = detect_and_translate(question)
+        return r, time.time() - t
+
+    def _fetch_history():
+        t = time.time()
+        r = get_conversation_history(session_id)
+        return r, time.time() - t
+
+    def _identify_lang():
+        t = time.time()
+        r = identify_explicit_language(question)
+        return r, time.time() - t
+
+    fut_translate = pool.submit(_detect_translate)
+    fut_history = pool.submit(_fetch_history)
+    fut_explicit_lang = pool.submit(_identify_lang)
+
+    # Wait for translation first (everything else needs question_en)
+    tr_info, t_translate = fut_translate.result()
+    agent_timings["detect_and_translate"] = t_translate
     question_en = tr_info["translated_text"]
     user_lang = tr_info["original_language_code"]
     log_agent_step("translation_agent", f"Detected language: {user_lang}")
 
-    # ── STEP 2: Context Retrieval (Policy Corpus) ─────────────────────
-    log_agent_step("caching_agent", "Retrieving conversation history")
-    hist_data = get_conversation_history(session_id)
-    history_text_en = hist_data.get("history_text_en", "")
-
-    # Check for explicit language override (e.g., "explain in Tamil")
-    explicit_lang = identify_explicit_language(question)
-    final_target_lang = explicit_lang if explicit_lang else user_lang
-
-    # ── STEP 2.1: Greeting / Small-talk Detection ────────────────────
+    # Greeting check (instant — regex-based, no wait needed)
     if is_small_talk(question_en):
+        explicit_lang, t_lang = fut_explicit_lang.result()
+        agent_timings["identify_explicit_language"] = t_lang
+        final_target_lang = explicit_lang if explicit_lang else user_lang
         log_agent_step("orchestrator", "Greeting detected — returning friendly response")
         greeting_msg = (
             "Hello! How can I assist you today? I'm SKYE, your P-Card policy companion. "
@@ -176,23 +224,62 @@ def process_query(
         )
         if final_target_lang != "en":
             greeting_msg = translate_text(greeting_msg, final_target_lang) or greeting_msg
+        pool.shutdown(wait=False)
+        _print_agent_timings(agent_timings, time.time() - pipeline_start)
         return {
-            "answer": greeting_msg,
-            "sources": [],
-            "source_links": {},
-            "suggested_questions": [],
-            "show_feedback_prompt": False,
+            "answer": greeting_msg, "sources": [], "source_links": {},
+            "suggested_questions": [], "show_feedback_prompt": False,
         }
 
-    # ── STEP 3: Handle Translation-Only / Explanation Requests ────────
-    _is_trans = is_translation_request(question)
+    # ═══ PHASE 2 — Speculative Retrieval ‖ Translation-Request Check ═════
+    #   Pattern 3: Start vector search NOW with raw question_en, while
+    #   we check if this is a translation request (LLM call ~2s).
+    #   This overlaps the slow vector search with the LLM check.
+    _p2 = time.time()
+
+    def _speculative_retrieval():
+        t = time.time()
+        r = search_vectors(question_en, top_k=50)
+        return r, time.time() - t
+
+    def _check_translation_req():
+        t = time.time()
+        r = is_translation_request(question)
+        return r, time.time() - t
+
+    fut_retrieval = pool.submit(_speculative_retrieval)
+    fut_is_trans = pool.submit(_check_translation_req)
+
+    # Collect Phase 1 remaining results (should already be done)
+    hist_data, t_history = fut_history.result()
+    agent_timings["get_conversation_history"] = t_history
+    history_text_en = hist_data.get("history_text_en", "")
+
+    explicit_lang, t_lang = fut_explicit_lang.result()
+    agent_timings["identify_explicit_language"] = t_lang
+    final_target_lang = explicit_lang if explicit_lang else user_lang
+
+    agent_timings["PARALLEL_PHASE1 (translate ‖ history ‖ lang)"] = time.time() - _p1
+
+    # ── Pattern 6: Answer-level cache check ───────────────────────────
+    answer_cache_key = f"answer_cache:{question_en.strip().lower()}"
+    cached_answer = redis_cache.get(answer_cache_key)
+    if cached_answer:
+        log_agent_step("orchestrator", "CACHE HIT — returning cached answer")
+        pool.shutdown(wait=False)
+        _print_agent_timings(agent_timings, time.time() - pipeline_start)
+        return cached_answer
+
+    # Collect translation-request check
+    _is_trans, t_trans_check = fut_is_trans.result()
+    agent_timings["is_translation_request"] = t_trans_check
+
     if _is_trans and history_text_en:
         log_agent_step("orchestrator", "Detected translation/explanation request for history")
         parts = history_text_en.split("Assistant:")
         last_answer = parts[-1].split("User:")[0].strip() if len(parts) > 1 else ""
         if last_answer:
             final_translated = translate_response(last_answer, final_target_lang)
-            # Also retrieve and translate previous suggestions from cache
             trans_suggestions = []
             hist_turns = hist_data.get("history", [])
             if hist_turns:
@@ -201,17 +288,18 @@ def process_query(
                     trans_suggestions = [translate_text(q, final_target_lang) for q in prev_suggestions]
                 elif prev_suggestions:
                     trans_suggestions = prev_suggestions
+            pool.shutdown(wait=False)
+            _print_agent_timings(agent_timings, time.time() - pipeline_start)
             return {
-                "answer": final_translated,
-                "sources": [],
-                "source_links": {},
-                "suggested_questions": trans_suggestions,
-                "show_feedback_prompt": False
+                "answer": final_translated, "sources": [], "source_links": {},
+                "suggested_questions": trans_suggestions, "show_feedback_prompt": False,
             }
 
-    # Search the vector index (always in English for accuracy)
+    # ═══ PHASE 3 — Collect Speculative Retrieval Results ═════════════════
     log_agent_step("retrieval_agent", f"Searching: {question_en[:80]}...")
-    raw_results = search_vectors(question_en, top_k=50)
+    raw_results, t_retrieval = fut_retrieval.result()
+    agent_timings["retrieval_agent (speculative)"] = t_retrieval
+    agent_timings["PARALLEL_PHASE2 (retrieval ‖ trans_check)"] = time.time() - _p2
 
     if not raw_results:
         no_info_msg = (
@@ -221,25 +309,22 @@ def process_query(
         final_answer = no_info_msg
         if final_target_lang != "en":
             final_answer = translate_text(no_info_msg, final_target_lang) or no_info_msg
-            
+        pool.shutdown(wait=False)
+        _print_agent_timings(agent_timings, time.time() - pipeline_start)
         return {
             "answer": final_answer,
-            "sources": [], "source_links": {}, "suggested_questions": [], "show_feedback_prompt": False
+            "sources": [], "source_links": {}, "suggested_questions": [], "show_feedback_prompt": False,
         }
 
-    # ── STEP 4: Reranking & Context Construction ───────────────────────
-    # Sort by distance ASCENDING (lower = better)
+    # ═══ STEP 4 — Reranking & Context Construction (Sequential) ══════════
     raw_results.sort(key=lambda x: x.get("distance", 1.0))
-    
-    # BOOST: Explicitly prioritize the P-Card Allowable/Non-Allowable PNG and Gold Source
-    # Move PNG/Gold Source chunks to the front and ensure they are within the context window
+
+
     gold_source_names = ["PCard_Allowable_NonAllowable.png", "pcard_gold_source.md"]
     png_results = [r for r in raw_results if any(name in r.get("source", "") for name in gold_source_names)]
     other_results = [r for r in raw_results if not any(name in r.get("source", "") for name in gold_source_names)]
-    
-    # Take top 30 to ensure sufficient context for both PNG and support PDFs
+
     top_results = png_results + other_results[:30]
-    # Deduplicate just in case
     seen_ids = set()
     deduped_results = []
     for r in top_results:
@@ -248,11 +333,9 @@ def process_query(
             seen_ids.add(r["id"])
     top_results = deduped_results[:35]
 
-    # ── STEP 4.1: Strict Context Filtering ───────────────────────────
+    # ── Strict Context Filtering ──────────────────────────────────────
     top_results = _filter_context_strictly(question_en, top_results)
 
-    # If filtering returned empty list, the item was not found in the PNG.
-    # Return the standard fallback message immediately — no LLM call needed.
     if not top_results:
         no_match_msg = (
             "There is currently no clear answer available based on the information in the P-Card policies. "
@@ -262,63 +345,99 @@ def process_query(
         if final_target_lang != "en":
             final_msg = translate_text(no_match_msg, final_target_lang) or no_match_msg
         log_agent_step("orchestrator", "No PNG match — returning fallback message")
+        pool.shutdown(wait=False)
+        _print_agent_timings(agent_timings, time.time() - pipeline_start)
         return {
             "answer": final_msg,
-            "sources": [], "source_links": {}, "suggested_questions": [], "show_feedback_prompt": False
+            "sources": [], "source_links": {}, "suggested_questions": [], "show_feedback_prompt": False,
         }
 
     context_text = "\n\n".join([f"SOURCE: {r['source']}\nCONTENT: {r['text']}" for r in top_results])
-    
-    # DEBUG: Log unique sources being sent to the LLM
+
     final_context_sources = sorted(list(set(os.path.basename(r['source']) for r in top_results)))
     logger.info(f"[orchestrator] Final context window sources: {final_context_sources}")
     log_agent_step("reranking_agent", f"Sent to LLM: {final_context_sources}")
 
-    # ── STEP 5: Generate Answer in English ────────────────────────────
+    # ═══ STEP 5 — Generate Answer in English (Sequential — needs context) ═
     log_agent_step("generation_agent", "Generating answer in English")
+    _t_gen = time.time()
     prompt = _build_prompt(question_en, context_text, history_text_en)
     model = GenerativeModel(LLM_MODEL)
     answer_en = model.generate_content(prompt).text.strip()
+    answer_en = re.sub(r'\s*\(\*{1,2}\)', '', answer_en)
+    agent_timings["generation_agent"] = time.time() - _t_gen
 
-    # ── STEP 5.1: Strip (*) / (**) markers the LLM may have included ──
-    import re as _re
-    answer_en = _re.sub(r'\s*\(\*{1,2}\)', '', answer_en)
+    # ═══ PHASE POST — Parallel: Validation ‖ Translation ‖ Suggestions ═══
+    #   All 3 are independent — they only need answer_en and top_results.
+    _p_post = time.time()
 
-    # ── STEP 6: Post-validation & Suggestions ─────────────────────────
+    def _post_validate():
+        t = time.time()
+        r = validate_and_attribute(answer_en, top_results)
+        return r, time.time() - t
+
+    def _post_translate():
+        t = time.time()
+        try:
+            r = translate_response(answer_en, final_target_lang)
+        except Exception as e:
+            logger.error(f"[orchestrator] Answer translation failed: {e}")
+            r = answer_en
+        return r, time.time() - t
+
+    def _post_suggestions():
+        t = time.time()
+        r = _generate_followup_suggestions(question_en, answer_en, context_text)
+        return r, time.time() - t
+
     log_agent_step("post_validation_agent", "Validating and attributing sources")
-    validation = validate_and_attribute(answer_en, top_results)
+    with ThreadPoolExecutor(max_workers=3) as post_pool:
+        fut_validate = post_pool.submit(_post_validate)
+        fut_suggestions = post_pool.submit(_post_suggestions)
+        fut_trans_answer = post_pool.submit(_post_translate) if final_target_lang != "en" else None
+
+        validation, t_validate = fut_validate.result()
+        agent_timings["post_validation_agent"] = t_validate
+
+        suggested_questions_en, t_suggest = fut_suggestions.result()
+        agent_timings["followup_suggestions"] = t_suggest
+
+        if fut_trans_answer:
+            final_answer, t_trans_answer = fut_trans_answer.result()
+            agent_timings["translate_response"] = t_trans_answer
+        else:
+            final_answer = answer_en
+
     final_sources = validation["final_sources"]
     is_no_info = validation["is_no_info"]
     if is_no_info:
         final_sources = []
-    
+
     show_feedback = bool(final_sources and not is_no_info)
-    suggested_questions_en = []
-    if show_feedback:
-        suggested_questions_en = _generate_followup_suggestions(question_en, answer_en, context_text)
+    if not show_feedback:
+        suggested_questions_en = []
 
-    # ── STEP 7: Translate Back to User Language ───────────────────────
-    final_answer = answer_en
+    # Translate suggestions if needed
     final_suggested = suggested_questions_en
-    
-    if final_target_lang != "en":
-        log_agent_step("translation_agent", f"Translating final response back to {final_target_lang}...")
-        # 1. Translate the main answer (Preserving Markdown)
+    if final_target_lang != "en" and suggested_questions_en:
         try:
-            final_answer = translate_response(answer_en, final_target_lang)
+            final_suggested = [translate_text(q, final_target_lang) for q in suggested_questions_en]
         except Exception as e:
-            logger.error(f"[orchestrator] Answer translation failed: {e}")
+            logger.error(f"[orchestrator] Suggestion translation failed: {e}")
 
-        # 2. Translate the suggested questions (independent of answer translation)
-        if suggested_questions_en:
-            try:
-                final_suggested = [translate_text(q, final_target_lang) for q in suggested_questions_en]
-            except Exception as e:
-                logger.error(f"[orchestrator] Suggestion translation failed: {e}")
+    agent_timings["PARALLEL_PHASE_POST (validate ‖ translate ‖ suggest)"] = time.time() - _p_post
 
-    # ── STEP 8: Save to Cache & Return ─────────────────────────────────
+    # ═══ STEP 8 — Save to Cache & Return ═════════════════════════════════
     log_agent_step("caching_agent", "Saving conversation turn")
     source_links = {s: f"/documents/{os.path.basename(s)}" for s in final_sources}
+    result = {
+        "answer": final_answer,
+        "sources": final_sources,
+        "source_links": source_links,
+        "suggested_questions": final_suggested,
+        "show_feedback_prompt": show_feedback,
+    }
+
     save_conversation_turn(
         session_id=session_id,
         user_query=question_en,
@@ -331,13 +450,13 @@ def process_query(
         show_feedback_prompt=show_feedback,
     )
 
+    # Pattern 6: Cache full answer for 3 hours
+    redis_cache.set(answer_cache_key, result, ttl=10800)
+
+    pool.shutdown(wait=False)
     total_time = time.time() - pipeline_start
+    agent_timings["save_conversation_turn"] = 0.001  # Near-instant Redis write
+    _print_agent_timings(agent_timings, total_time)
     log_agent_step("orchestrator", "COMPLETE", f"Total: {total_time:.2f}s | Sources: {len(final_sources)}")
 
-    return {
-        "answer": final_answer,
-        "sources": final_sources,
-        "source_links": source_links,
-        "suggested_questions": final_suggested,
-        "show_feedback_prompt": show_feedback,
-    }
+    return result
